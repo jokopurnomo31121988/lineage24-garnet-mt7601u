@@ -21,17 +21,21 @@ jobs:
           cd kernel
           git checkout 5914233baabc || true
 
-      - name: Configure Kernel + MAC80211 & MT7601U Modules (No DebugFS)
+      - name: Configure Kernel + MAC80211 & MT7601U Modules (Clean GKI)
         run: |
           cd kernel
           export ARCH=arm64
           export SUBARCH=arm64
           export LLVM=1
           export LLVM_IAS=1
+          sed -i '/CONFIG_DEBUG_FS/d' arch/arm64/configs/gki_defconfig
+          sed -i '/CONFIG_PAGE_PINNER/d' arch/arm64/configs/gki_defconfig
           make gki_defconfig
           ./scripts/config --file .config \
             -d DEBUG_FS \
             -d MAC80211_DEBUGFS \
+            -d PAGE_PINNER \
+            -d FAULT_INJECTION \
             -e CFG80211 \
             -m MAC80211 \
             -e CFG80211_WEXT \
