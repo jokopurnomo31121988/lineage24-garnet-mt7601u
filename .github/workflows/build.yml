@@ -21,18 +21,17 @@ jobs:
           cd kernel
           git checkout 5914233baabc || true
 
-      - name: Configure Kernel + MAC80211 & MT7601U Modules (Clean GKI)
+      - name: Configure Kernel + MAC80211 & MT7601U Modules (Strip DebugFS)
         run: |
           cd kernel
           export ARCH=arm64
           export SUBARCH=arm64
           export LLVM=1
           export LLVM_IAS=1
-          sed -i '/CONFIG_DEBUG_FS/d' arch/arm64/configs/gki_defconfig
-          sed -i '/CONFIG_PAGE_PINNER/d' arch/arm64/configs/gki_defconfig
+          sed -i 's/debugfs.o//g' drivers/net/wireless/mediatek/mt7601u/Makefile
+          sed -i 's/void mt7601u_init_debugfs(struct mt7601u_dev \*dev);/static inline void mt7601u_init_debugfs(struct mt7601u_dev *dev) {}/g' drivers/net/wireless/mediatek/mt7601u/mt7601u.h
           make gki_defconfig
           ./scripts/config --file .config \
-            -d DEBUG_FS \
             -d MAC80211_DEBUGFS \
             -d PAGE_PINNER \
             -d FAULT_INJECTION \
