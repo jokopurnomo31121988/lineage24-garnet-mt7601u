@@ -1,0 +1,1 @@
+# lineage24-garnet-mt7601u
