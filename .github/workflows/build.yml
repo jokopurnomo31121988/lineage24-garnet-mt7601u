@@ -1,0 +1,60 @@
+name: Build Official LineageOS 24 MT7601U Module (garnet)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Build Dependencies & Clang Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git curl wget zip unzip python3 bc bison flex libssl-dev libelf-dev cpio kmod rsync clang lld llvm
+
+      - name: Clone Official LineageOS sm7435 Kernel (Commit 5914233baabc)
+        run: |
+          git clone https://github.com -b lineage-24.0 kernel
+          cd kernel
+          git checkout 5914233baabc || true
+
+      - name: Configure Kernel + MT7601U as Loadable Module (=m)
+        run: |
+          cd kernel
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export LLVM=1
+          export LLVM_IAS=1
+          make O=out gki_defconfig
+          ./scripts/config --file out/.config \
+            -e CFG80211 \
+            -e MAC80211 \
+            -e CFG80211_WEXT \
+            -e WLAN \
+            -e WLAN_VENDOR_MEDIATEK \
+            -m MT7601U
+          make O=out olddefconfig
+
+      - name: Build MT7601U Module
+        run: |
+          cd kernel
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export LLVM=1
+          export LLVM_IAS=1
+          make O=out -j$(nproc) modules_prepare
+          make O=out -j$(nproc) M=drivers/net/wireless/mediatek/mt7601u modules
+
+      - name: Package mt7601u.ko
+        run: |
+          mkdir -p output_module
+          cp kernel/out/drivers/net/wireless/mediatek/mt7601u/mt7601u.ko output_module/mt7601u.ko
+
+      - name: Upload mt7601u.ko Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mt7601u-lineage24-garnet
+          path: output_module/mt7601u.ko
