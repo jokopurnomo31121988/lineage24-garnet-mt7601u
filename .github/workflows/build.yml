@@ -21,6 +21,7 @@ jobs:
 
       - name: Configure Official LineageOS garnet Kernel + MT7601U
         run: |
+          sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
           cd kernel
           export ARCH=arm64
           export SUBARCH=arm64
@@ -34,6 +35,8 @@ jobs:
             make gki_defconfig
           fi
           ./scripts/config --file .config \
+            -d LTO_CLANG_FULL \
+            -e LTO_CLANG_THIN \
             -e CFG80211 \
             -e MAC80211 \
             -e CFG80211_WEXT \
