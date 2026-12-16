@@ -1,4 +1,4 @@
-name: Build Official LineageOS 24 Kernel Image (garnet + MT7601U)
+name: Build Exact-Match LineageOS 24 MT7601U Modules
 
 on:
   workflow_dispatch:
@@ -19,48 +19,48 @@ jobs:
         run: |
           git clone --depth=1 https://github.com/LineageOS/android_kernel_xiaomi_sm7435 -b lineage-24.0 kernel
 
-      - name: Configure Official LineageOS garnet Kernel + MT7601U
+      - name: Apply Exact Device Config + Enable MT7601U
         run: |
-          sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+          cp hp_asli.config kernel/.config
           cd kernel
           export ARCH=arm64
           export SUBARCH=arm64
           export LLVM=1
           export LLVM_IAS=1
-          if [ -f arch/arm64/configs/vendor/garnet_GKI.config ]; then
-            ./scripts/kconfig/merge_config.sh -m arch/arm64/configs/gki_defconfig arch/arm64/configs/vendor/garnet_GKI.config
-            cp .config arch/arm64/configs/garnet_lineage_defconfig
-            make garnet_lineage_defconfig
-          else
-            make gki_defconfig
-          fi
+          sed -i 's/debugfs.o//g' drivers/net/wireless/mediatek/mt7601u/Makefile
+          sed -i 's/void mt7601u_init_debugfs(struct mt7601u_dev \*dev);/static inline void mt7601u_init_debugfs(struct mt7601u_dev *dev) {}/g' drivers/net/wireless/mediatek/mt7601u/mt7601u.h
           ./scripts/config --file .config \
-            -d LTO_CLANG_FULL \
-            -e LTO_CLANG_THIN \
+            -d DEBUG_FS \
+            -d MAC80211_DEBUGFS \
+            -d PAGE_PINNER \
+            -d FAULT_INJECTION \
             -e CFG80211 \
-            -e MAC80211 \
+            -m MAC80211 \
             -e CFG80211_WEXT \
             -e WLAN \
             -e WLAN_VENDOR_MEDIATEK \
-            -e MT7601U
+            -m MT7601U
           make olddefconfig
 
-      - name: Build Kernel Image
+      - name: Build Exact-Match MAC80211 & MT7601U Modules
         run: |
           cd kernel
           export ARCH=arm64
           export SUBARCH=arm64
           export LLVM=1
           export LLVM_IAS=1
-          make -j$(nproc) Image
+          make -j$(nproc) modules_prepare
+          make -j$(nproc) M=net/mac80211 modules
+          make -j$(nproc) M=drivers/net/wireless/mediatek/mt7601u modules
 
-      - name: Package Kernel Image
+      - name: Package Modules
         run: |
-          mkdir -p output_kernel
-          cp kernel/arch/arm64/boot/Image output_kernel/Image
+          mkdir -p output_module
+          cp kernel/net/mac80211/mac80211.ko output_module/mac80211.ko
+          cp kernel/drivers/net/wireless/mediatek/mt7601u/mt7601u.ko output_module/mt7601u.ko
 
-      - name: Upload Kernel Artifact
+      - name: Upload Exact-Match Modules Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Image-LineageOS24-garnet-MT7601U
-          path: output_kernel/Image
+          name: mt7601u-exact-lineage24
+          path: output_module/
